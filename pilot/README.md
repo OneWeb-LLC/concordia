@@ -21,7 +21,7 @@ Synthetic kitchen dialogue: **Alice**, **Bob**, and a **dialogic** game master (
 ## Local
 
 ```bash
-pip install -e '.[google]' -r pilot/requirements.txt
+pip install -r pilot/requirements.txt && pip install --no-deps .
 CONCORDIA_PILOT_MOCK=1 pytest pilot/test_pilot_scenario.py
 uvicorn pilot.app.main:app --reload --port 8787
 ```
