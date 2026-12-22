@@ -10,9 +10,12 @@ Synthetic kitchen dialogue: **Alice**, **Bob**, and a **dialogic** game master (
 
 | Variable | Purpose |
 |----------|---------|
-| `CONCORDIA_API_KEY` or `GOOGLE_API_KEY` | Provider key (never commit) |
-| `CONCORDIA_API_TYPE` | Default `google_aistudio` |
-| `CONCORDIA_MODEL_NAME` | Default `gemini-2.0-flash` |
+| `AI_GATEWAY_API_KEY` | **Preferred on Vercel:** routes via [AI SDK + Gateway](https://vercel.com/docs/ai-gateway/sdks-and-apis/ai-sdk-python) (`pip install ai`) |
+| `CONCORDIA_MODEL_NAME` | Gateway slug, default `google/gemini-2.0-flash` |
+| `CONCORDIA_PILOT_OPENAI_CLIENT` | `1` forces legacy OpenAI client to `https://ai-gateway.vercel.sh/v1` |
+| `CONCORDIA_API_KEY` or `GOOGLE_API_KEY` | Direct provider BYOK (skip gateway) |
+| `OPENAI_API_KEY` | Direct OpenAI BYOK |
+| `CONCORDIA_API_TYPE` | Default `google_aistudio` when not using gateway |
 | `CONCORDIA_PILOT_MAX_STEPS` | Cap 4 |
 | `CONCORDIA_PILOT_MAX_LLM_CALLS` | Cap 120 |
 | `CONCORDIA_PILOT_MOCK` | `1` for `NoLanguageModel` (CI/local) |

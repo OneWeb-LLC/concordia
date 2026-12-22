@@ -12,7 +12,28 @@ from concordia.contrib import language_models
 from concordia.contrib.language_models.openai import gpt_model
 from concordia.language_model import no_language_model
 
+try:
+  from pilot import ai_sdk_gateway_model
+except ImportError:  # Vercel app entry uses `import model_setup` from pilot/
+  import ai_sdk_gateway_model  # pytype: disable=import-error
+
 _VERCEL_AI_GATEWAY_BASE = "https://ai-gateway.vercel.sh/v1"
+
+
+def _truthy_env(name: str) -> bool:
+  return os.environ.get(name, "").lower() in ("1", "true", "yes")
+
+
+def _gateway_auth_configured() -> bool:
+  if os.environ.get("AI_GATEWAY_API_KEY"):
+    return True
+  if os.environ.get("VERCEL") == "1":
+    return True
+  return bool(os.environ.get("VERCEL_OIDC_TOKEN"))
+
+
+def _gateway_model_id() -> str:
+  return os.environ.get("CONCORDIA_MODEL_NAME", "google/gemini-2.0-flash")
 
 
 def _int_env(name: str, default: int) -> int:
@@ -27,7 +48,7 @@ def _has_api_credentials() -> bool:
       os.environ.get("CONCORDIA_API_KEY")
       or os.environ.get("GOOGLE_API_KEY")
       or os.environ.get("OPENAI_API_KEY")
-      or os.environ.get("AI_GATEWAY_API_KEY")
+      or _gateway_auth_configured()
   )
 
 
@@ -45,17 +66,24 @@ def build_model_and_embedder() -> tuple[object, Callable[[str], np.ndarray]]:
     embedder = lambda _: np.ones(8, dtype=np.float32)
     return model, embedder
 
-  gateway_key = os.environ.get("AI_GATEWAY_API_KEY")
-  if gateway_key:
-    api_base = os.environ.get("OPENAI_API_BASE", _VERCEL_AI_GATEWAY_BASE)
-    model_name = os.environ.get(
-        "CONCORDIA_MODEL_NAME", "google/gemini-2.0-flash"
-    )
-    model = gpt_model.GptLanguageModel(
-        model_name=model_name,
-        api_key=gateway_key,
-        api_base=api_base,
-    )
+  if _gateway_auth_configured():
+    model_id = _gateway_model_id()
+    use_sdk = not _truthy_env("CONCORDIA_PILOT_OPENAI_CLIENT")
+    if use_sdk:
+      model = ai_sdk_gateway_model.AiSdkGatewayLanguageModel(model_id)
+    else:
+      gateway_key = os.environ.get("AI_GATEWAY_API_KEY") or os.environ.get(
+          "VERCEL_OIDC_TOKEN", ""
+      )
+      api_base = os.environ.get("OPENAI_API_BASE", _VERCEL_AI_GATEWAY_BASE)
+      model_name = os.environ.get(
+          "CONCORDIA_MODEL_NAME", "google/gemini-2.0-flash"
+      )
+      model = gpt_model.GptLanguageModel(
+          model_name=model_name,
+          api_key=gateway_key,
+          api_base=api_base,
+      )
     embedder = lambda text: np.ones(8, dtype=np.float32)
     return model, embedder
 
@@ -92,14 +120,19 @@ def model_status() -> dict[str, str | bool]:
       "true",
       "yes",
   )
-  gateway = bool(os.environ.get("AI_GATEWAY_API_KEY"))
+  gateway = _gateway_auth_configured()
+  sdk = gateway and not _truthy_env("CONCORDIA_PILOT_OPENAI_CLIENT")
   default_type = (
-      "openai (vercel gateway)"
-      if gateway
-      else os.environ.get("CONCORDIA_API_TYPE", "google_aistudio")
+      "vercel ai sdk (gateway)"
+      if sdk
+      else (
+          "openai (vercel gateway)"
+          if gateway
+          else os.environ.get("CONCORDIA_API_TYPE", "google_aistudio")
+      )
   )
   default_model = (
-      "google/gemini-2.0-flash"
+      _gateway_model_id()
       if gateway
       else os.environ.get("CONCORDIA_MODEL_NAME", "gemini-2.0-flash")
   )

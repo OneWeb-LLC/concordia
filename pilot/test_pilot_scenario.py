@@ -49,3 +49,13 @@ def test_model_status_gateway_key(monkeypatch):
   status = ms.model_status()
   assert status["api_key_configured"] is True
   assert "gateway" in str(status["api_type"]).lower()
+
+
+def test_build_model_uses_ai_sdk_for_gateway(monkeypatch):
+  monkeypatch.setenv("AI_GATEWAY_API_KEY", "test-key")
+  monkeypatch.delenv("CONCORDIA_PILOT_MOCK", raising=False)
+  from pilot import ai_sdk_gateway_model
+  from pilot import model_setup as ms
+
+  model, _ = ms.build_model_and_embedder()
+  assert isinstance(model, ai_sdk_gateway_model.AiSdkGatewayLanguageModel)
