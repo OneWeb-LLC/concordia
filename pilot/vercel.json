@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "pip install -e '..[google,openai]' -r requirements.txt",
+  "buildCommand": "python -c \"import concordia, scenario; print('pilot-ok')\"",
+  "functions": {
+    "app/main.py": {
+      "maxDuration": 300,
+      "excludeFiles": "{examples/**,**/*.json,bin/**,.github/**,.git/**,.devcontainer/**,.vscode/**,**/paper_runs/**,**/personas/**,**/data/**}"
+    }
+  }
+}
