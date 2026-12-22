@@ -1,1 +1,9 @@
 fastapi>=0.115.0
+absl-py
+numpy>=1.26
+reactivex
+tenacity
+termcolor
+python-dateutil
+google-genai
+openai>=1.3.0
