@@ -33,14 +33,20 @@ def build_model_and_embedder() -> tuple[object, Callable[[str], np.ndarray]]:
     embedder = lambda _: np.ones(8, dtype=np.float32)
     return model, embedder
 
-  api_type = os.environ.get("CONCORDIA_API_TYPE", "google_aistudio")
-  model_name = os.environ.get("CONCORDIA_MODEL_NAME", "gemini-2.0-flash")
-  api_key = os.environ.get("CONCORDIA_API_KEY") or os.environ.get(
+  openai_key = os.environ.get("OPENAI_API_KEY")
+  google_key = os.environ.get("CONCORDIA_API_KEY") or os.environ.get(
       "GOOGLE_API_KEY"
   )
+  default_type = "openai" if openai_key and not google_key else "google_aistudio"
+  api_type = os.environ.get("CONCORDIA_API_TYPE", default_type)
+  default_model = (
+      "gpt-4o-mini" if api_type == "openai" else "gemini-2.0-flash"
+  )
+  model_name = os.environ.get("CONCORDIA_MODEL_NAME", default_model)
+  api_key = google_key or openai_key
   if not api_key:
     raise RuntimeError(
-        "CONCORDIA_API_KEY or GOOGLE_API_KEY must be set for live pilot runs."
+        "CONCORDIA_API_KEY, GOOGLE_API_KEY, or OPENAI_API_KEY must be set."
     )
 
   model = language_models.language_model_setup(
@@ -60,7 +66,9 @@ def model_status() -> dict[str, str | bool]:
       "yes",
   )
   has_key = bool(
-      os.environ.get("CONCORDIA_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+      os.environ.get("CONCORDIA_API_KEY")
+      or os.environ.get("GOOGLE_API_KEY")
+      or os.environ.get("OPENAI_API_KEY")
   )
   return {
       "mock_mode": mock,
