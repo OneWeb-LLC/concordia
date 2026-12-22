@@ -6,11 +6,13 @@ from __future__ import annotations
 from typing import Any
 
 from concordia.environment.engines import sequential
-from concordia.prefabs import entity as entity_prefabs
-from concordia.prefabs import game_master as game_master_prefabs
+from concordia.prefabs.entity import minimal as minimal_entity
+from concordia.prefabs.game_master import dialogic as dialogic_gm
+from concordia.prefabs.game_master import (
+    formative_memories_initializer as formative_memories_initializer_gm,
+)
 from concordia.prefabs.simulation import generic as simulation
 from concordia.typing import prefab as prefab_lib
-from concordia.utils import helper_functions
 from concordia.utils import structured_logging
 
 _PLAYER_ALICE = "Alice"
@@ -25,8 +27,11 @@ _PREMISE = (
 
 def _prefab_registry() -> dict[str, prefab_lib.Prefab]:
   return {
-      **helper_functions.get_package_classes(entity_prefabs),
-      **helper_functions.get_package_classes(game_master_prefabs),
+      "minimal__Entity": minimal_entity.Entity(),
+      "dialogic__GameMaster": dialogic_gm.GameMaster(),
+      "formative_memories_initializer__GameMaster": (
+          formative_memories_initializer_gm.GameMaster()
+      ),
   }
 
 
