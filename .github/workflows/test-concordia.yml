@@ -13,6 +13,7 @@ on:
       - 'pyproject.toml'
       - 'requirements.txt'
       - 'setup.py'
+      - 'pilot/**'
   pull_request:
     branches:
       - main
@@ -26,6 +27,7 @@ on:
       - 'pyproject.toml'
       - 'requirements.txt'
       - 'setup.py'
+      - 'pilot/**'
   workflow_dispatch:
 
 concurrency:
@@ -46,7 +48,7 @@ jobs:
         uses: ./.github/actions/install
 
       - name: Test Concordia
-        run: pytest concordia
+        run: pytest concordia pilot
 
       - name: Lint Concordia
         run: pylint --errors-only concordia

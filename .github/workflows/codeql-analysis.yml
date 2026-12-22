@@ -3,9 +3,9 @@ name: "CodeQL"
 on:
   push:
     branches: [ "main" ]
-  pull_request:
-    # The branches below must be a subset of the branches above
-    branches: [ "main" ]
+  # PR analysis is handled by the repository default CodeQL setup (GitHub
+  # Advanced Security). Running this workflow on pull_request conflicts with
+  # that configuration and fails SARIF upload.
   schedule:
     - cron: '36 13 * * 4'
 
