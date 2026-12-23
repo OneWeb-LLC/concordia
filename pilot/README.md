@@ -1,6 +1,6 @@
 # Concordia protected Vercel pilot (ONE-1043)
 
-Minimal FastAPI shell around the real `gdm-concordia` engine. Deploy on the **One Web LLC** (`oweb`) Vercel team with **Deployment Protection** enabled so only authenticated team members can trigger LLM-backed runs.
+Minimal FastAPI shell around the real `gdm-concordia` engine. Uses a **normal email + password sign-in** (session cookie), not Vercel team SSO on the public URL.
 
 ## Scenario
 
@@ -18,6 +18,10 @@ Synthetic kitchen dialogue: **Alice**, **Bob**, and a **dialogic** game master (
 | `CONCORDIA_API_TYPE` | Default `google_aistudio` when not using gateway |
 | `CONCORDIA_PILOT_MAX_STEPS` | Cap 4 |
 | `CONCORDIA_PILOT_MAX_LLM_CALLS` | Cap 120 |
+| `CONCORDIA_PILOT_LOGIN_EMAIL` | Allowed user email |
+| `CONCORDIA_PILOT_LOGIN_PASSWORD` | Password (set in Vercel only) |
+| `CONCORDIA_PILOT_SESSION_SECRET` | Random secret for session cookies |
+| `CONCORDIA_PILOT_AUTH_DISABLED` | `1` to skip login (local/CI only) |
 | `CONCORDIA_PILOT_MOCK` | `1` for `NoLanguageModel` (CI/local) |
 | `CONCORDIA_PILOT_DISABLE_RUN` | `1` to block `/api/run` |
 

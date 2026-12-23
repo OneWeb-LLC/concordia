@@ -13,11 +13,15 @@ _ROOT = Path(__file__).resolve().parents[1]
 if str(_ROOT) not in sys.path:
   sys.path.insert(0, str(_ROOT))
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from pydantic import BaseModel, Field
+from starlette.middleware.sessions import SessionMiddleware
 
 import model_setup
 import scenario
+
+from app import auth
 
 app = FastAPI(
     title="Concordia Pilot",
@@ -25,16 +29,98 @@ app = FastAPI(
         "Protected evaluation UI for bounded Concordia generative-agent "
         "simulations. Apache-2.0; synthetic agents only."
     ),
-    version="0.1.0",
+    version="0.2.0",
+)
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=auth.session_secret(),
+    session_cookie="concordia_pilot_session",
+    max_age=60 * 60 * 24 * 14,
+    same_site="lax",
+    https_only=os.environ.get("VERCEL") == "1",
 )
 
 
-def _page() -> str:
+class LoginBody(BaseModel):
+  email: str = Field(min_length=3, max_length=254)
+  password: str = Field(min_length=1, max_length=256)
+
+
+def _login_page(*, error: str | None = None, next_path: str = "/") -> str:
+  err = f'<p class="error">{html.escape(error)}</p>' if error else ""
+  nxt = html.escape(next_path)
+  return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sign in — Concordia pilot</title>
+  <style>
+    :root {{
+      font-family: system-ui, sans-serif;
+      background: #0f1419;
+      color: #e7ecf3;
+    }}
+    body {{ max-width: 24rem; margin: 4rem auto; padding: 0 1rem; }}
+    h1 {{ font-size: 1.25rem; font-weight: 600; }}
+    label {{ display: block; margin: .75rem 0 .25rem; font-size: .9rem; }}
+    input {{
+      width: 100%; box-sizing: border-box; padding: .55rem .65rem;
+      border-radius: 6px; border: 1px solid #3a4a63; background: #1a2332;
+      color: #e7ecf3; font-size: 1rem;
+    }}
+    button {{
+      margin-top: 1rem; width: 100%;
+      background: #3d7eff; color: #fff; border: 0; padding: .65rem 1rem;
+      border-radius: 6px; cursor: pointer; font-size: 1rem;
+    }}
+    .error {{ color: #ff8a8a; font-size: .9rem; }}
+    .meta {{ opacity: .75; font-size: .85rem; margin-top: 1.5rem; }}
+  </style>
+</head>
+<body>
+  <h1>Sign in</h1>
+  <p class="meta">Concordia simulation pilot (team access only).</p>
+  {err}
+  <form method="post" action="/api/login">
+    <input type="hidden" name="next" value="{nxt}" id="next" />
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email" autocomplete="username" required />
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required />
+    <button type="submit">Sign in</button>
+  </form>
+  <script>
+    document.querySelector('form').addEventListener('submit', async (e) => {{
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const res = await fetch('/api/login', {{
+        method: 'POST',
+        headers: {{ 'Content-Type': 'application/json' }},
+        body: JSON.stringify({{
+          email: fd.get('email'),
+          password: fd.get('password'),
+        }}),
+      }});
+      const next = fd.get('next') || '/';
+      if (res.ok) {{
+        location.href = next;
+        return;
+      }}
+      const body = await res.json().catch(() => ({{}}));
+      location.href = '/login?error=' + encodeURIComponent(body.detail || 'Sign in failed')
+        + '&next=' + encodeURIComponent(next);
+    }});
+  </script>
+</body>
+</html>"""
+
+
+def _page(user_email: str) -> str:
   limits = model_setup.pilot_limits()
-  status = model_setup.model_status()
-  notice = (
-      "Deployment must use Vercel Authentication (founder/team login). "
-      "Model access is disabled without configured credentials."
+  notice = "Signed in as " + html.escape(user_email) + ". "
+  notice += (
+      "Simulation uses synthetic agents only; runs are bounded to limit cost."
   )
   return f"""<!DOCTYPE html>
 <html lang="en">
@@ -54,6 +140,10 @@ def _page() -> str:
       background: #3d7eff; color: #fff; border: 0; padding: .6rem 1rem;
       border-radius: 6px; cursor: pointer; font-size: 1rem;
     }}
+    button.secondary {{
+      background: transparent; color: #9fb4d9; border: 1px solid #3a4a63;
+      margin-left: .5rem;
+    }}
     button:disabled {{ opacity: .5; cursor: not-allowed; }}
     pre {{
       background: #1a2332; padding: 1rem; overflow: auto;
@@ -65,13 +155,14 @@ def _page() -> str:
 </head>
 <body>
   <h1>Concordia — protected simulation pilot</h1>
-  <p class="meta">{html.escape(notice)}</p>
+  <p class="meta">{notice}</p>
   <p class="meta">
     Scenario: synthetic kitchen dialogue — Alice &amp; Bob, dialogic game master.
     Bounded to {limits["max_steps"]} player steps and {limits["max_llm_calls"]} LLM calls.
   </p>
   <p class="meta" id="model-status"></p>
   <button id="run">Run bounded simulation</button>
+  <button type="button" class="secondary" id="logout">Sign out</button>
   <pre id="out">Click run to execute a real Concordia engine loop.</pre>
   <p class="license">
     Concordia © DeepMind Technologies Limited, licensed under Apache-2.0.
@@ -100,21 +191,58 @@ def _page() -> str:
         btn.disabled = false;
       }}
     }});
+    document.getElementById('logout').addEventListener('click', async () => {{
+      await fetch('/api/logout', {{ method: 'POST' }});
+      location.href = '/login';
+    }});
   </script>
 </body>
 </html>"""
 
 
+@app.get("/login", response_class=HTMLResponse)
+def login_form(request: Request, error: str | None = None, next: str = "/") -> HTMLResponse:
+  if auth.is_authenticated(request):
+    return RedirectResponse(url=next or "/", status_code=303)
+  return HTMLResponse(_login_page(error=error, next_path=next or "/"))
+
+
+@app.post("/api/login")
+async def api_login(body: LoginBody, request: Request) -> JSONResponse:
+  if not auth.login_configured() and not auth.auth_disabled():
+    raise HTTPException(status_code=503, detail="Login is not configured on this deployment.")
+  if not auth.verify_credentials(body.email, body.password):
+    raise HTTPException(status_code=401, detail="Invalid email or password.")
+  auth.login_session(request, str(body.email))
+  return JSONResponse({"ok": True})
+
+
+@app.post("/api/logout")
+def api_logout(request: Request) -> JSONResponse:
+  auth.logout_session(request)
+  return JSONResponse({"ok": True})
+
+
 @app.get("/", response_class=HTMLResponse)
-def index() -> HTMLResponse:
-  return HTMLResponse(_page())
+def index(request: Request) -> HTMLResponse:
+  redirect = auth.redirect_if_anonymous(request)
+  if redirect:
+    return redirect
+  if not auth.login_configured() and not auth.auth_disabled():
+    return HTMLResponse(
+        "Pilot login is not configured on this deployment.",
+        status_code=503,
+    )
+  user = auth.current_user(request) or ""
+  return HTMLResponse(_page(user))
 
 
 @app.get("/api/status")
-def api_status() -> dict[str, object]:
+def api_status(user: str = Depends(auth.require_user)) -> dict[str, object]:
   return {
       "service": "concordia-pilot",
       "engine": "gdm-concordia",
+      "user": user,
       "limits": model_setup.pilot_limits(),
       **model_setup.model_status(),
   }
@@ -126,8 +254,9 @@ def health() -> dict[str, str]:
 
 
 @app.post("/api/run")
-def api_run() -> JSONResponse:
-  """Execute one bounded simulation. Caller must pass Vercel deployment protection."""
+def api_run(user: str = Depends(auth.require_user)) -> JSONResponse:
+  """Execute one bounded simulation (requires app session login)."""
+  del user
   if os.environ.get("CONCORDIA_PILOT_DISABLE_RUN", "").lower() in (
       "1",
       "true",

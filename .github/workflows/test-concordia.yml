@@ -47,6 +47,11 @@ jobs:
       - name: Install Concordia
         uses: ./.github/actions/install
 
+      - name: Install pilot dependencies
+        run: |
+          pip install -r pilot/requirements.txt
+          pip install --no-deps .
+
       - name: Test Concordia
         run: pytest concordia pilot
 
